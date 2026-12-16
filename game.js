@@ -6,14 +6,51 @@ function button(parent,text,fn,cl=''){let b=document.createElement('button');b.t
 function show(title,body,opts=[]){box.innerHTML='<div class="row" id="head"><h2>'+esc(title)+'</h2></div><article>'+body+'</article><div class="choices" id="opts"></div>';button($('head'),'×',()=>box.close());for(let a of opts)button($('opts'),...a);if(!box.open)box.showModal();box.scrollTop=0;($('opts').querySelector('button')||$('head').lastChild).focus({preventScroll:true})}
 const locals= '晴子 直樹 小凜 蓮 花婆婆 小光 海叔 麻糬'.split(' '),roles='咖啡店主 書店店長 大學生 上班族 花房主人 插畫家 老船長 橘貓'.split(' '),rooms='星野營地 月光咖啡館 暖日客廳 海岸小屋 森林花房 圖書館'.split(' '),teachers='麥麥 澪 悠 露娜 千代'.split(' '),voice=['汪！我們一步一步來。','我陪你慢慢想。','把它拆成一件小事吧。','喵，先對自己誠實。','孩子，給自己一點時間。']
 const colors='8b5846 484052 bd8563 d3b494 695052 957080 a2abb2 425664 915547 685e48'.split(' '),tops='e4ab56 8fa792 cf8480 6792a6 a08dbb f1debc 94535d 58725c 746782 e49069 b5bace f6e6cc'.split(' ')
-function sprite(id,look=S.look){
-let c=document.createElement('canvas');c.width=24;c.height=32;let g=c.getContext('2d'),[style,h,sk,u,v,shoe,hat,acc,bag]=id<0?look:[id%5,[0,1,4,1,6,2,6,0,0,0,1,1,6][id],id%3,id%12,id%5,0,id==6?2:0,[1,3,2,3,1,0,0,0,0,0,3,0,3][id],0],ink='503b3b',hair=colors[h],skin=['ffd6aa','f4bd94','dc9b71','b4785c','985e46','764a3c'][sk],r=(x,y,w,h,col=ink)=>{g.fillStyle='#'+col;g.fillRect(x,y,w,h)},p=(x,y,w,h,col)=>{r(x,y,w,h);r(x+1,y+1,w-2,h-2,col)}
+const skinTones=['ffd6aa','f4bd94','dc9b71','b4785c','985e46','764a3c']
+function sprite(id,look=S.look,preview=false){
+let c=document.createElement('canvas');c.width=24;c.height=32;let g=c.getContext('2d'),[style,h,sk,u,v,shoe,hat,acc,bag]=id<0?look:[id%5,[0,1,4,1,6,2,6,0,0,0,1,1,6][id],id%3,id%12,id%5,0,id==6?2:0,[1,3,2,3,1,0,0,0,0,0,3,0,3][id],0],ink='503b3b',hair=colors[h],skin=skinTones[sk],r=(x,y,w,h,col=ink)=>{g.fillStyle='#'+col;g.fillRect(x,y,w,h)},p=(x,y,w,h,col)=>{r(x,y,w,h);r(x+1,y+1,w-2,h-2,col)}
 if(id==7||id==8||id==11){let f=id==11?'554f66':id==7?'de8c47':'e9b65f';p(5,18,15,13,f);p(4,10,17,13,f);for(let a of [4,16]){p(a,7,5,7,f);if(id==8)p(a==4?2:18,12,5,10,'bf7540');r(a+3-(a==16?3:0),15,2,3,'32262c')}r(11,18,3,2);r(6,22,13,3,id==11?'ae8aba':'55759b');r(11,24,3,3,'ffdc81');return c}
-if(id<0&&dir==1){g.translate(24,0);g.scale(-1,1)}
-let z=id<0?step:0;p(6,24-z,6,7,colors[shoe]);p(13,24+z,6,7,colors[shoe]);p(5,21,15,6,colors[(v+1)%10]);p(4,15,17,9,tops[u]);r(5,21,2,2,skin);r(18,21,2,2,skin);if(style%3==1||style==5)p(5,0,9,7,hair);p(4,3,16,13,hair);p(2,6,20,style%3==2?16:9,hair);p(5,8,15,10,skin);r(5,6,14,4,hair);r(5+style%9,9,4,3,hair);r(8,12,2,3);r(16,12,2,3);r(11,16,3,1,'b87762');if(style>5)p(0,9,5,style, hair);if(acc==3)g.strokeStyle='#483645',g.strokeRect(6.5,11.5,5,4),g.strokeRect(14.5,11.5,5,4);if(acc==1)r(5,18,15,2,'aa5152');if(acc==2)p(1,10,5,7,'a5b1c0');if(acc==4)r(5,7,4,3,'ffe1af')
-if(hat){p(4,1,17,7,tops[hat]);p(1,6,22,3,tops[hat])}if(bag)p(1,16,5+bag,9,colors[bag+1]);if(id<0&&dir==3)p(3,5,18,13,hair)
+if(!preview&&id<0&&dir==1){g.translate(24,0);g.scale(-1,1)}
+let z=!preview&&id<0?step:0;p(6,24-z,6,7,colors[shoe]);p(13,24+z,6,7,colors[shoe]);p(5,21,15,6,colors[(v+1)%10]);p(4,15,17,9,tops[u]);r(5,21,2,2,skin);r(18,21,2,2,skin);if(style%3==1||style==5)p(5,0,9,7,hair);p(4,3,16,13,hair);p(2,6,20,style%3==2?16:9,hair);p(5,8,15,10,skin);r(5,6,14,4,hair);r(5+style%9,9,4,3,hair);r(8,12,2,3);r(16,12,2,3);r(11,16,3,1,'b87762');if(style>5)p(0,9,5,style, hair);if(acc==3)g.strokeStyle='#483645',g.strokeRect(6.5,11.5,5,4),g.strokeRect(14.5,11.5,5,4);if(acc==1)r(5,18,15,2,'aa5152');if(acc==2)p(1,10,5,7,'a5b1c0');if(acc==4)r(5,7,4,3,'ffe1af')
+if(hat){p(4,1,17,7,tops[hat]);p(1,6,22,3,tops[hat])}if(bag)p(1,16,5+bag,9,colors[bag+1]);if(!preview&&id<0&&dir==3)p(3,5,18,13,hair)
 return c}
-function wardrobe(){let tmp=S.look.slice();show('旅人衣櫃','<div class="row"><div id="model" style="width:85px"></div><label>旅人名字<input id="nm" maxlength="14" value="'+esc(S.name)+'"></label></div><div class="row" id="looks"></div>',[['換好出門',()=>{S.name=$('nm').value.trim()||'旅人';S.look=tmp;save();box.close();move(0,0)},'primary']]);let redraw=()=>$('model').replaceChildren(sprite(-1,tmp));redraw();'髮型 髮色 膚色 上衣 下身 鞋子 帽子 配件 包包'.split(' ').forEach((a,i)=>{let l=document.createElement('label');l.textContent=a;let b=document.createElement('select');for(let k=0;k<[12,10,6,12,10,6,9,5,4][i];k++)b.add(new Option(i>=6&&!k?'無':a+' '+(k+(i>=6?0:1)),k));b.value=tmp[i];b.onchange=()=>{tmp[i]=+b.value;redraw()};l.append(b);$('looks').append(l)})}
+const hairTones='栗子棕 黑莓紫 焦糖棕 奶茶金 深可可 豆沙粉 銀霧灰 深海藍 紅茶棕 橄欖棕'.split(' ')
+const shirtTones='蜂蜜黃 鼠尾草綠 珊瑚粉 湖水藍 薰衣草紫 燕麥米 酒紅 松柏綠 暮光紫 杏桃橘 霧藍灰 奶油白'.split(' ')
+const wardrobeChoices=[
+ ['髮型','左分短髮 左分丸子頭 左分長髮 中分短髮 中分丸子頭 丸子披肩髮 右分短側束 右分丸子側束 右分長側束 左分低馬尾 丸子低馬尾 長髮低馬尾'.split(' ')],
+ ['髮色',hairTones,colors],
+ ['膚色','淺杏 暖杏 蜜桃 小麥 古銅 深棕'.split(' '),skinTones],
+ ['上衣',shirtTones,tops],
+ ['下身',hairTones.slice(1).concat(hairTones[0]),colors.slice(1).concat(colors[0])],
+ ['鞋子',hairTones.slice(0,6),colors.slice(0,6)],
+ ['帽子',['不戴帽子',...shirtTones.slice(1,9).map(s=>s+'帽')],tops.slice(0,9).map((s,k)=>k?s:null)],
+ ['配件',['不戴配件','磚紅圍巾','霧藍耳機','深棕方框眼鏡','奶油黃髮夾']],
+ ['包包',['不背包','焦糖棕小包','奶茶金中包','深可可大包'],[null,...colors.slice(2,5)]]
+]
+function wardrobe(){
+ const tmp=S.look.slice()
+ show('旅人衣櫃','<div class="row" style="position:sticky;top:0;background:#fff9eb;z-index:2"><div id="model" style="width:76px"></div><label>旅人名字<input id="nm" maxlength="14" value="'+esc(S.name)+'"></label></div><div class="row" id="looks"></div>',[['換好出門',()=>{S.name=$('nm').value.trim()||'旅人';S.look=tmp;save();box.close();move(0,0)},'primary']])
+ const redraw=()=>$('model').replaceChildren(sprite(-1,tmp,true))
+ redraw()
+ wardrobeChoices.forEach(([category,options,palette],i)=>{
+  const field=document.createElement('label'),title=document.createElement('span'),swatch=document.createElement('span'),select=document.createElement('select')
+  title.textContent=category
+  title.append(swatch)
+  field.style.minWidth='0'
+  select.style.width='100%'
+  select.setAttribute('aria-label',category)
+  options.forEach((name,k)=>select.add(new Option(name,k)))
+  select.value=tmp[i]
+  const paint=()=>{
+   const hex=palette?.[tmp[i]]
+   swatch.style.cssText=hex?'display:inline-block;vertical-align:middle;margin-left:8px;width:22px;height:14px;border:1px solid #503b3b55;border-radius:4px;background:#'+hex:'display:none'
+  }
+  paint()
+  select.onchange=()=>{tmp[i]=+select.value;paint();redraw()}
+  field.append(title,select)
+  $('looks').append(field)
+ })
+}
 const points=[]
 function place(i,a,b,npc){let title=npc?locals[i]:rooms[i],fn=npc?()=>talk(i):()=>enter(i),el=button($('world'),npc?'':title,fn,npc?'person':'loc');el.style.cssText='left:'+a+'%;top:'+b+'%';el.title=title;el.setAttribute('aria-label',title);if(npc)el.append(sprite(i));points.push({a,b:npc?b:b<40?33:60,title,fn})}
 function move(dx,dy){x=Math.max(4,Math.min(96,x+dx));y=Math.max(31,Math.min(62,y+dy));if(y<39||y>55){let gate=[16,49,81].find(a=>Math.abs(a-x)<4);if(gate)x=gate;else y=y<39?39:55}
