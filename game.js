@@ -65,10 +65,9 @@ function scene(){return '<div id="scene" class="scene" style="background-image:u
 function cast(j){for(let id of [-1,j])if(id!=null){let c=sprite(id);c.style.left=id<0?'29%':'59%';$('scene').append(c)}}
 function enter(i){if(i==5)return book();room=i;show(rooms[i],scene()+'今天想請誰陪你看牌？',[...teachers.map((a,j)=>[a,()=>choose(j)]),...(i==2?[['打開衣櫃',wardrobe]]:[]),['回小鎮',()=>box.close()]]);cast();[...$('opts').children].slice(0,5).forEach((b,j)=>{let c=sprite(8+j);c.className='avatar';b.prepend(c)})}
 function choose(j){teacher=j;show(teachers[j]+' · '+rooms[room],scene()+voice[j]+' 今天想聊哪一件事？',topics.map((a,i)=>[a,()=>ask(i)]));cast(j+8)}
-function ask(i){t=i;show(topics[i]+' · '+teachers[teacher],'<p>你希望了解哪一件具體的事？可以自己寫，或選一個方向。</p><textarea id="q" maxlength="150" placeholder="例如，未來三個月轉職前要做好哪些準備？"></textarea><div id="prompt"></div>',[...focus[t].map(s=>[s,()=>{$('q').value='關於'+s+'，我可以先做什麼？'}]),['確認問題',()=>{q=$('q').value.trim();if((!q||q.length<4||((!q||q.length<4||(q.length<7&&!scenario(t,q)[2]))&&!scenario(t,q)[2]))||/^(最近|我|我的|這陣子|未來|工作|感情|運勢|會|好|嗎|怎麼樣|如何|呢|？|\?)+$/.test(q)){$('prompt').textContent='想多了解一點，你在意的是「'+focus[t].join('」還是「')+'」？選一項或補上情境再確認。';return}show('準備洗牌',esc(q)+'<p>解讀方向 · '+scenario(t,q)[1]+'（依關鍵字判斷）</p><p>'+positions[t].join('　→　')+'</p>',[['洗牌',shuffle],['修改問題',()=>{ask(t);$('q').value=q}],...gpt('請以'+teachers[teacher]+'的口吻，每次問一題，幫我釐清這個塔羅問題：'+q)])},'primary']])}
 function random(n){let a=new Uint32Array(1);do{crypto.getRandomValues(a)}while(a[0]>=4294967296-4294967296%n);return a[0]%n}
 function shuffle(){draw=[];revealed=0;pile=names.map((_,id)=>({id,r:random(2)}));for(let i=77;i;i--){let k=random(i+1);[pile[i],pile[k]]=[pile[k],pile[i]]}tone(330);fan(0)}
-function fan(p){show('選第 '+(draw.length+1)+' 張 · '+positions[t][draw.length],'<small>已選 '+draw.length+' / 3　牌組 '+(p+1)+' / 7</small><div id="fan" class="fan"></div>',[['上一排',()=>fan((p+6)%7)],['下一排',()=>fan((p+1)%7)]]);pile.slice(12*p,12*p+12).forEach((a,i)=>{let b=button($('fan'),'✧',()=>{draw.push(a);tone(630);draw.length===3?read():fan(p)},'back flip');b.disabled=draw.includes(a);b.title='位置 '+(12*p+i+1);b.setAttribute('aria-label',b.title)});$('fan').querySelector('button:not(:disabled)')?.focus()}
+function fan(p){show('選第 '+(draw.length+1)+' 張 · '+slots(confirmed,t)[draw.length]+(confirmed?.options?.[draw.length]?' · '+confirmed.options[draw.length]:''),'<small>已選 '+draw.length+' / 3　牌組 '+(p+1)+' / 7</small><div id="fan" class="fan"></div>',[['上一排',()=>fan((p+6)%7)],['下一排',()=>fan((p+1)%7)]]);pile.slice(12*p,12*p+12).forEach((a,i)=>{let b=button($('fan'),'✧',()=>{draw.push(a);tone(630);draw.length===3?read():fan(p)},'back flip');b.disabled=draw.includes(a);b.title='位置 '+(12*p+i+1);b.setAttribute('aria-label',b.title)});$('fan').querySelector('button:not(:disabled)')?.focus()}
 const label=a=>names[a.id]+'・'+(a.r?'逆':'正')+'位',idea=a=>meaning[a.id][a.r],card=a=>'<img class="face flip" style="rotate:'+180*a.r+'deg" src="cards/'+a.id+'.webp" alt="'+label(a)+'"><br>'+label(a)+'<br><small>'+en[a.id]+'</small>'
 // Traditional motifs, independent of the artwork. Each pair selects distinct upright / reversed guidance.
 const motifs=`懸崖邊的白狗提醒旅人留意腳下01
@@ -177,31 +176,142 @@ const cases=`2|轉職|轉職 換工作 跳槽 離職 辭職 換公司 轉行|你
 4|學習計畫||你想學會後能獨立完成什麼|讀過不代表能在需要時回想起來|可以用小作品檢驗學習成果|先縮小本週的學習範圍|選一個最不熟的概念|闔上書用自己的話解釋|請同學指出一處不清楚的地方
 5|自我探索||不需要向任何人交代時，你最想保留什麼|習慣迎合別人的期待可能讓自己真正的偏好變得模糊|可以為自己的需要保留一段時間|先卸下一項多餘的要求|寫下最近一次勉強答應的事|試著為自己保留半小時|觀察之後的心情與身體感受
 6|眼前的選擇||兩個選項各自滿足了你哪一種需要|只看理想結果可能漏掉需要承擔的代價|先試走可以回頭的一步|先補足資訊，再做長期承諾|寫下最在意的條件|各列一項收益與代價|約定一個日期，用實際結果重新比較`.split('\n').map(s=>s.split('|'))
-function scenario(i,s){
- const hits=cases.filter(([k,,words])=>words&&(k==i||i===6)&&words.split(' ').some(w=>s.toLowerCase().includes(w)))
- return hits[0]||cases.find(([k,,words])=>k==i&&!words)
+let confirmed=null
+const priorities=[
+ ['薪資與福利',/薪|待遇|福利|年終|獎金/,'扣除通勤成本後的保證年薪','把浮動獎金當成固定收入','列出底薪、保證月數與必要支出','向人資確認獎金條件與福利生效日','用沒有獎金的情況重算每月結餘'],
+ ['未來發展',/發展|成長|職涯/,'半年後能獨立負責的任務','只有職稱改變，缺少實際授權','列出想累積的一項能力','問清楚誰會提供指導及回饋','確認下一次評核的時間和標準'],
+ ['工作與生活平衡',/加班|工時|通勤|生活平衡|休假/,'每週真正能留給自己的時間','低估通勤和下班後待命的負擔','寫下可接受的每週工時上限','詢問團隊近期加班與待命頻率','把通勤算進一週行程再評估'],
+ ['公司文化與主管',/文化|主管|老闆|團隊/,'遇到分歧時主管如何決策','把面談氣氛當成日常管理方式','回想你最需要哪種管理支持','請對方舉一次團隊處理意見分歧的例子','確認權責和回報頻率是否合適'],
+ ['課程與職涯',/課程|職涯|學分|選課/,'能實際修到且符合職涯方向的課程','只看校名，忽略交換生選課限制','列出最想帶回來的兩項能力','核對當期課綱、授課語言和名額','各找一門替代課程再比較'],
+ ['生活費與預算',/預算|費用|生活費|房租|學費/,'每月扣除必要支出後的餘裕','漏算押金、交通或一次性費用','訂出總預算上限','查證住宿與交通支出','預留一筆應急金後再試算'],
+ ['語言與生活適應',/語言|適應|日文|法文/,'在當地獨立處理生活需求的能力','低估語言不熟時需要的協助','列出三個最擔心的日常情境','詢問學長姐如何處理住宿和就醫','確認校方能提供哪些支援'],
+ ['互動與信任',/信任|互動|安全感|聯絡/,'雙方是否都願意回應彼此的需要','用一次熱情回應推測長期意願','寫下近期一次讓你安心的互動','說出一個具體需要，尊重對方的選擇','觀察說法和行動是否一致'],
+ ['長期期待',/未來|長期|結婚|承諾/,'雙方對關係節奏的共識','把自己的期待當成共同計畫','寫下自己期待的相處方式','找合適的機會詢問彼此的期待','確認差異是否能協調'],
+ ['個人界線',/界線|空間|壓力/,'能否自在表達拒絕','為了維持關係一再退讓','列出不能接受的行為','說明自己需要的空間','觀察對方是否尊重界線'],
+ ['時間與心力',/時間|心力|精力/,'每週需要投入的時間','忽略被擠掉的休息時間','估算每週能投入的時數','安排一次小規模試行','檢查試行後剩下的心力'],
+ ['整體綜合評估',/$^/,'最重要的收穫與必須承擔的代價','只看眼前的吸引力，忽略長期負擔','寫下最不能妥協的一項條件','用同一標準核對實際情況','選一個能回頭的小步驟試行']
+]
+const intents=['是否適合','原因','時機','兩個選項比較','可能結果','行動建議']
+function matching(i,s){
+ const rows=cases.map(row=>({row,score:row[2]?row[2].split(' ').reduce((n,w)=>n+(s.toLowerCase().includes(w)?w.length:0),0):0})).filter(x=>x.score)
+ return rows.sort((a,b)=>b.score+(b.row[0]==i?2:0)-a.score-(a.row[0]==i?2:0)).map(x=>x.row)
 }
-function interpret(i,s,cards,who){
- const [,subject,,need,risk,yes,wait,...actions]=scenario(i,s)
- const timer=s.match(/(?:未來|接下來|這|今|本|近|下|明|今年|明年|最近)(?:[一二三四五六七八九十兩半\d]+個?)?(?:週|天|個月|月|年|季|星期)(?:內)?/)?.[0]
+function scenario(i,s){return matching(i,s)[0]||cases.find(([k,,words])=>k==i&&!words)}
+function parseQuestion(i,s){
+ const timer=s.match(/(?:(?:未來|接下來|往後|近|這)?[一二三四五六七八九十兩半\d]+個?(?:星期|週|天|月|年|季)(?:之?內)?|今天|今日|明天|今晚|今年|明年|近期|最近|這陣子|(?:這|本|下|上)個?(?:月|週|星期|季))/)?.[0]||''
+ const clean=s.replace(timer,'').replace(/[？?。！!，,\s]+$/g,'').replace(/^[，,\s]+/,'')
+ let pair=clean.split(/還是|或是|或者|抑或|或|vs\.?/i)
+ if(pair.length===1&&/比較|哪|選擇|選誰|取捨|二選一/.test(clean))pair=clean.split(/跟|以及|和|與|、/)
+ const options=pair.length===2?pair.map(x=>x.trim().replace(/^(?:請問|我|該|跟|應該|適合|比較適合|要|想|選擇|選|去|到|比較|在|交換要去|交換去|，|,|\s)+/,'').replace(/(?:[，,].*|哪[一個種邊裡].*|比較(?:好|適合|值得).*|更適合.*|好嗎|呢|交換留學|交換)$/,'').trim()):null
+ const kind=options?3:/何時|什麼時候|幾月|時機|多久/.test(s)?2:/為何|為什麼|原因|怎麼會/.test(s)?1:/如何做|怎麼|如何準備|該做|怎樣|做什麼|如何和|如何跟/.test(s)?5:/結果|走向|發展如何|會不會|能否|會怎樣|能不能|會.*嗎/.test(s)?4:/是否|適合|該不該|應該|要不要|值得|可以.*嗎/.test(s)?0:5
+ const back=/前公司|老東家|回鍋|原公司.*邀請/.test(s)
+ const hits=matching(i,s)
+ const topic=/交換|留學|選校|學校/.test(s)?4:back||/公司|工作|職缺|職位|留任|轉職|邀約|offer/i.test(s)?2:/感情|對象|交往|伴侶|戀愛/.test(s)?1:+(hits[0]?.[0]??i)
+ const ids=({1:[7,8,9],2:[0,1,2,3],3:[5,10],4:[4,5,6]})[topic]||[10,5,9]
+ const axes=ids.filter(k=>priorities[k][1].test(s)&&!(k===3&&/升職|升遷|調薪|加薪/.test(s)))
+ return {timer,kind,options,back,topic,ids:[...ids,11],axis:axes[0]??11,axes,hits:hits.map(x=>x[1])}
+}
+function ask(i,initial=''){
+ t=i;confirmed=null
+ show(topics[i]+' · '+teachers[teacher],'<p>你希望了解哪一件具體的事？可以自己寫，或選一個方向。</p><textarea id="q" maxlength="150" placeholder="例如，未來三個月留在原公司，還是接受新職位？"></textarea><div id="prompt" role="status"></div>',[...focus[t].map(s=>[s,()=>{$('q').value='關於'+s+'，我可以先做什麼？'}]),['確認問題',()=>{
+ q=$('q').value.trim()
+ const p=parseQuestion(t,q)
+ if(!p.options&&(q.length<4||/^(?:最近|今天|未來|我|該|會|要|他|她|它|呢|嗎|怎麼|辦|好|不好|怎樣|如何|結果|順利|可以|什麼|[，。？！!?\s])+$/.test(q)||!q.replace(p.timer,'').replace(/我的|我|最近|未來|運勢|事業|愛情|工作|感情|財運|學業|好不好|如何|會|好|嗎|呢|怎麼樣|怎麼辦|該|怎樣|順利|有沒有|[，。？！!?\s]/g,''))){
+ $('prompt').textContent='想多了解一點，你最在意「'+focus[t].join('」還是「')+'」？請選一項，或補上具體情境。';return}
+ if(p.options)chooseAxis(p)
+ else review(p)
+ },'primary']])
+ $('q').value=initial
+}
+function chooseAxis(p){
+ show(teachers[teacher]+' · 你最在意哪一點？','<p>'+esc(q)+'</p><p>我會用同一個標準，分別看兩個選項。</p>',[...p.ids.map(k=>[priorities[k][0],()=>review({...p,axis:k}),k===p.axis?'primary':'']),['修改問題',()=>ask(t,q)]])
+}
+function slots(p,i){return p?.kind===3?['A 的發展','B 的發展','選擇建議']:positions[p?.topic??i]}
+function review(p){
+ const compare=p.kind===3
+ const menu=(id,items,k)=>'<select id="'+id+'">'+items.map(([j,x])=>'<option value="'+j+'" '+(j===k?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'
+ const field=(id,value)=>'<input id="'+id+'" maxlength="150" value="'+esc(value)+'">'
+ show('我理解的問題','<p>'+esc(q)+'</p><p>情境 · '+esc([p.back?'前公司邀請':'',...p.hits].filter(Boolean).join('、')||topics[p.topic])+'</p><p><label>想了解　'+menu('kind',intents.map((x,k)=>[k,x]),p.kind)+'</label></p><p><label>時間範圍　'+field('period',p.timer)+'</label>（可留空）</p><p><label>考量重點　'+menu('axis',p.ids.map(k=>[k,priorities[k][0]]),p.axis)+'</label></p><div id="pair" '+(compare?'':'hidden')+'><p><label>A　'+field('optA',p.options?.[0]||'')+'</label></p><p><label>B　'+field('optB',p.options?.[1]||'')+'</label></p></div><p id="layout">'+slots(p,t).join(' → ')+'</p><div id="warn" role="status"></div>',[['確認後洗牌',()=>{
+ const kind=+$('kind').value,options=kind===3?['optA','optB'].map(id=>$(id).value.trim()):null
+ if(options&&(!options.every(Boolean)||options[0]===options[1])){$('warn').textContent='請分別填入兩個不同的選項，再開始比較。';return}
+ confirmed={...p,kind,options,axis:+$('axis').value,timer:$('period').value.trim()};shuffle()
+ },'primary'],['修改問題',()=>ask(t,q)]])
+ $('kind').onchange=()=>{const kind=+$('kind').value;$('pair').hidden=kind!==3;$('layout').textContent=slots({kind,topic:p.topic},t).join(' → ');$('warn').textContent=''}
+}
+function adapt(i,s,p){
+ const row=scenario(i,s).slice()
+ if(!p)return cases.find(([k,,words])=>words&&(k==i||i===6)&&words.split(' ').some(w=>s.toLowerCase().includes(w)))||cases.find(([k,,words])=>k==i&&!words)
+ const primary=p.hits.find(x=>['轉職','升遷','求職','交換申請','復合','論文進度','創業'].includes(x))
+ if(primary||!p.hits.length)Object.assign(row,primary?cases.find(r=>r[1]===primary):cases.find(r=>r[0]==p.topic&&!r[2]))
+ if(p.back)row.splice(1,9,'重回前公司','','當初讓你離開的原因，現在有什麼可驗證的改變','熟悉的人和環境可能讓你低估舊問題再度發生的機會','可以回覆邀請，先談清楚職責再決定','暫緩答應回任，先查證離開的原因是否已經改善','寫下當初離開的主因','請前主管舉出具體改變的例子','把新權責與回任條件留成書面紀錄')
+ if(p.axis!==11){
+ const [name,,criterion,risk,...steps]=priorities[p.axis]
+ const base=row[1],change=base==='轉職'||base==='求職'||p.back
+ row[1]=base+' · '+name
+ row[3]=criterion+'是否符合你的最低期待'
+ row[4]=risk+'，可能讓你高估這個選擇的好處'
+ if(change&&p.axis===0){
+ row[5]='可以繼續談條件，等保證年薪比現職更符合你的目標，再考慮接受'
+ row[6]='先別用預期年終判斷薪水會不會提高，拿到書面待遇再決定'
+ }
+ row[7]=steps[0];row[8]=steps[1];row[9]=steps[2]
+ if(p.axes.includes(p.axis)){
+ const other=p.axes.find(k=>k!==p.axis)
+ if(other!==undefined){row[4]+='。也請留意'+priorities[other][2];row[9]=priorities[other][5]}
+ }
+ if(p.back){row[7]='核對前公司當初讓你離開的條件是否已改變'}
+ }
+ return row
+}
+function compareReading(p,cards,parts,notes){
+ const [a,b]=p.options.map(esc),[axis,,criterion,risk,...steps]=priorities[p.axis]
+ const [x,y,z]=parts,period=p.timer?esc(p.timer)+'，':''
+ const preference=[0,2].includes(x.key)-[0,2].includes(y.key)
+ const choice=preference>0?a:b
+ const rule=['先試最容易小規模驗證的一邊','等兩邊的資料都能核實再決定','優先考慮願意回應你具體需求的一邊','排除會越過你底線的選項','優先保留能長期維持的安排','重新檢查原先排除的可能性'][z.key]
+ const advice=period+(preference?'就「'+axis+'」而言，可以先了解「'+choice+'」。':'兩邊暫時沒有明顯優勢。')+rule+'。'
+ const subject='雙選項比較 · '+axis
+ const actions=['先'+steps[0]+'，用同一把尺檢視「'+a+'」和「'+b+'」','分別為兩個選項查證資料。'+steps[1],'兩邊都要檢查「'+criterion+'」。'+steps[2]]
+ const detail=parts.map(({symbol,l},j)=>notes[j]+'<p>'+symbol+'。'+label(cards[j])+'指向「'+idea(cards[j])+'」。</p>'+(j<2?period+'在「'+[a,b][j]+'」這條路上，'+l[1]+'。評估'+criterion+'時，'+l[2]+'。建議'+l[3]+'。':rule+'。如果你發現自己可能'+risk+'，先別急著做承諾。拿「'+a+'」和「'+b+'」逐項核對，'+l[3]+'。'))
+ const reason='「'+a+'」的重點是'+x.l[0]+'，「'+b+'」的重點是'+y.l[0]+'。'+(preference?'「'+choice+'」的牌面比較鼓勵採取行動，另一邊仍需要釐清限制。':'前兩張牌沒有給出清楚的先後順序。')+'第三張牌提醒你'+z.l[0]+'。請用「'+criterion+'」比較兩邊，資料不足時可以保留決定。'
+ const follow=[['怎麼驗證 A？','考慮「'+a+'」時，'+x.l[3]+'。'+steps[1]+'。'],['怎麼驗證 B？','考慮「'+b+'」時，'+y.l[3]+'。'+steps[1]+'。'],['如果兩邊都合適呢？','想像選擇後最普通的一天。哪一邊的代價更能長期承受？'+z.l[3]+'。']]
+ return {detail,advice,actions,reason,follow,subject}
+}
+function interpret(i,s,cards,who,p=parseQuestion(i,s)){
+ const [,subject,,need,risk,yes,wait,...actions]=adapt(i,s,p)
+ const timer=p?esc(p.timer):s.match(/(?:未來|接下來|這|今|本|近|下|明|今年|明年|最近)(?:[一二三四五六七八九十兩半\d]+個?)?(?:週|天|個月|月|年|季|星期)(?:內)?/)?.[0]
  const teacherId=Math.max(0,teachers.indexOf(who))
  const parts=cards.map(a=>{let sym=motifs[a.id],key=+sym.slice(-2)[a.r];return {symbol:sym.slice(0,-2),key,l:lenses[key]}})
  const [first,second,last]=parts
  const [a,b,c]=cards.map(idea)
  const cautious=[1,3,4,5].includes(last.key)||[3,5].includes(second.key)
- const advice=(timer?timer+'，':'')+(cautious?wait:yes)+'。'
+ const verdict=cautious?wait:yes
+ const transition=!!p&&subject.startsWith('轉職')
+ const cause=transition?'你想換工作的原因，可能是現職無法滿足你對'+(p.axis===11?'日常工作內容或成長空間':priorities[p.axis][0])+'的期待。試想如果這一點改善，你還想離開嗎？':'值得追查的一個原因是「'+second.l[0]+'」這件事還沒處理好。'+need+'？'
+ const timing=transition?'適合開始探索的時間是現在。等到新職的權責、待遇與到職日都有書面確認，再評估離職時間。':'先做到「'+actions[1]+'」，再看條件是否成熟。'
+ const outcome=transition&&p?.axis===0?'薪水是否提高，取決於新職的保證年薪扣掉額外支出後，還能不能超過現職。':'若維持現況，'+(cautious?'可能遇到的阻力是'+risk:'有機會從「'+last.l[0]+'」找到突破口')+'。'
+ const advice=(timer?timer+'，':'')+([
+ '目前的建議是'+verdict+'。',
+ cause+' '+verdict+'。',
+ timing+verdict+'。',
+ '',
+ outcome+verdict+'。',
+ '下一步先'+actions[cautious?0:1]+'。'+verdict+'。'
+ ][p?.kind]||(verdict+'。'))
  const notes=[
  ['汪！想想最讓你安心的一刻。','別急著把責任全扛起來。','先完成一小步就很棒了！'],
  ['先聽聽心裡那個細小的聲音。','你可以承認自己也會不安。','怎麼做，才能同時照顧自己的感受？'],
  ['我們先看手上的條件。','這裡有個容易漏掉的成本。','試一次，再用結果校正判斷。'],
  ['喵，你真正捨不得的是什麼？','先別替別人或未來寫好劇本。','如果拿掉面子，你還會這樣選嗎？'],
  ['孩子，回想一路走來的收穫。','慢一點，看看這條路上的老習慣。','留點餘地，之後才有轉彎的空間。']][teacherId]
+ if(p?.kind===3)return compareReading(p,cards,parts,notes)
+ if(p)i=p.topic
  const detail=cards.map((v,j)=>{
  const {symbol,l}=parts[j]
  const context=[(i===6?'回看過去，':'')+l[1]+'。放在「'+subject+'」上，值得釐清的是，'+need+'？',
  (i===6?'眼下，':i===5?'這份需求容易被忽略。':'要留意的是，')+l[2]+'。以'+subject+'來說，'+risk+'。',
  (i===6?'如果沿著這個方向走，可以先': '對於'+subject+'，建議你')+l[3]+'。具體來說，'+(cautious?actions[0]:actions[1])+'。'][j]
- return notes[j]+'<p>偉特牌的傳統意象中，'+symbol+'。'+(v.r?'逆位在這裡提醒你留意':'正位在這裡指向')+'「'+idea(v)+'」。</p>'+context
+ return notes[j]+(timer&&p&&j===2?'以「'+timer+'」為觀察範圍。':'')+'<p>偉特牌的傳統意象中，'+symbol+'。'+(v.r?'逆位在這裡提醒你留意':'正位在這裡指向')+'「'+idea(v)+'」。</p>'+context
  })
  const relation=first.key===second.key?'前兩張牌都指向「'+first.l[0]+'」，同一種做法可能既是你的習慣，也是需要重新檢視的地方。':second.key===last.key?'後兩張牌都指向「'+last.l[0]+'」，眼前最難處理的部分，恰好也是最值得先下手的地方。':first.key===last.key?'首尾兩張牌都指向「'+first.l[0]+'」，可以保留原本有效的做法，針對中間的阻力調整。':'這組牌的重點是從「'+first.l[0]+'」轉向「'+last.l[0]+'」。'
  const personalNote=[
@@ -217,10 +327,11 @@ function interpret(i,s,cards,who){
  return {detail,advice,actions,reason,follow,subject}
 }
 function read(hist){
- const n=hist?3:revealed,arr=hist?hist.cards:draw,i=hist?hist.t:t,pos=positions[i],who=hist?hist.who:teachers[teacher],s=hist?hist.q:q
- const {detail,advice,actions,reason,follow,subject}=interpret(i,s,arr,who)
+ const n=hist?3:revealed,arr=hist?hist.cards:draw,i=hist?hist.t:t,p=hist?(hist.context||null):confirmed||parseQuestion(i,q),pos=slots(p,i),who=hist?hist.who:teachers[teacher],s=hist?hist.q:q
+ const {detail,advice,actions,reason,follow,subject}=interpret(i,s,arr,who,p)
  const section=j=>'<b>'+pos[j]+' · '+label(arr[j])+'</b><p>'+detail[j]+'</p>'
  let body='<small>綜合解讀 · '+subject+'</small><p>'+esc(s)+'</p>'
+ if(p)body+='<small>'+intents[p.kind]+(p.timer?' · '+esc(p.timer):'')+'</small>'+(p.options?'<p style="overflow-wrap:anywhere">A　'+esc(p.options[0])+'<br>B　'+esc(p.options[1])+'</p>':'')
  if(n===3)body+='<div class="panel"><b>'+advice+'</b></div>'
  body+='<div class="spread">'+arr.map((a,j)=>'<div>'+pos[j]+(j<n?card(a):'<div class="back">✧</div>')+'</div>').join('')+'</div>'
  if(n&&n<3)body+='<div class="panel">'+section(n-1)+'</div>'
@@ -228,7 +339,7 @@ function read(hist){
  body+='<h3>三張牌如何連在一起</h3><p>'+reason+'</p><h3>可以做的三件事</h3><ol>'+actions.map(x=>'<li>'+x+'</li>').join('')+'</ol>'
  body+=arr.map((a,j)=>'<details '+(j===2?'open':'')+'><summary>'+pos[j]+' · '+label(a)+'</summary><div class="panel">'+detail[j]+'</div></details>').join('')
  body+='<small>依問題關鍵字與牌陣解讀，供自我探索，無法預知結果或代替他人表態。</small><h3>繼續聊這組牌</h3>'+follow.map(([title,text])=>'<details><summary>'+title+'</summary><p>'+text+'</p></details>').join('')
- if(!hist){S.logs.unshift({cards:arr,t:i,who,q:s,lines:detail,date});S.logs=S.logs.slice(0,200);save()}
+ if(!hist){S.logs.unshift({cards:arr,t:i,who,q:s,context:p,date});S.logs=S.logs.slice(0,200);save()}
  }
  show(who+' · '+(hist?hist.date:topics[i]),body,n<3?[['翻開第 '+(n+1)+' 張',()=>{revealed++;tone(600+revealed*110);read()},'primary']]:[...gpt('請以星見町塔羅師'+who+'的口吻，使用繁體中文進行綜合型解讀。首句直接回答我的問題，再依偉特象徵、正逆位、心理需求與三牌互動說明理由，給三項具體建議及三個追問。不重抽、不斷言未來或替別人讀心。問題：'+s+'。牌陣：'+arr.map((a,j)=>pos[j]+label(a)).join('，')),...(hist?[['回日記',journal]]:[]),['回小鎮',()=>box.close()]])
 }
