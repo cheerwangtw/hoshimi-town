@@ -59,7 +59,27 @@ $('hero').style.cssText='left:'+x+'%;top:'+y+'%';$('hero').replaceChildren(sprit
 function map(){show('星見町地圖','<p>北邊有營地、家和花房，往南能聞到咖啡香。選擇地點直接前往。</p>',rooms.map((s,i)=>[s,()=>enter(i)]))}
 function start(){if(active)return;active=true;$('start').remove();[[16,28],[17,70],[49,29],[81,70],[81,29],[49,70]].forEach(([a,b],i)=>place(i,a,b,false));[12,39,27,61,86,69,94,6].forEach((a,i)=>place(i,a,[54,53,44,44,43,54,54,43][i],true));move(0,0);if(!localStorage.getItem(key))wardrobe()}
 $('go').onclick=start
-function talk(i,k=0,answer=false){let a=facts[i],n=(day+k)%a.length,[f,u,v]=a[n];show(locals[i]+' · '+roles[i],'<div id="portrait"></div>'+esc(S.name)+'，'+esc(f)+'。'+(answer?'<p class="panel">'+esc(u)+'？<br>'+esc(v)+'</p>':''),[...(!answer?[[u+'？',()=>talk(i,k,true)]]:[]),['再聊一則',()=>talk(i,k+1)], [S.book.includes(i+'-'+n)?'已收藏':'收藏知識',b=>{S.book=[...new Set([...S.book,i+'-'+n])];save();b.textContent='已收藏'}],...(personal?[['聊今天的新聞',()=>news(i)]]:[]),['再見',()=>box.close()]]);let c=sprite(i);c.className='avatar';$('portrait').append(c)}
+function talk(i,answerIndex=null){
+ const list=facts[i],id=n=>i+'-'+n
+ const seen=new Set([...(S.heard||[]),...S.book])
+ const fresh=list.map((_,k)=>(day+k)%list.length).filter(n=>!seen.has(id(n)))
+ const n=answerIndex??fresh[0]
+ const tail=[...(personal?[['聊今天的新聞',()=>news(i)]]:[]),['再見',()=>box.close()]]
+ const head=locals[i]+' · '+roles[i],portrait='<div id="portrait"></div>'
+ if(n===undefined){
+  show(head,portrait+esc(S.name)+'，我知道的 '+list.length+' 則小知識都跟你分享過了。等我有新發現再來聊吧！',[
+   ['翻閱聊過的知識',()=>show(head+' · 聊天回顧',list.map(([f,u,v])=>'<details><summary>'+esc(f)+'</summary><p>'+esc(u)+'？ '+esc(v)+'</p></details>').join(''),tail)],...tail])
+ }else{
+  const [f,u,v]=list[n]
+  if(!seen.has(id(n))){seen.add(id(n));S.heard=[...seen];save()}
+  const remaining=fresh.length-(answerIndex===null?1:0)
+  show(head,portrait+esc(S.name)+'，'+esc(f)+'。'+(answerIndex!==null?'<p class="panel">'+esc(u)+'？<br>'+esc(v)+'</p>':'')+'<p><small>已聊 '+(list.length-remaining)+' / '+list.length+'</small></p>',[
+   ...(answerIndex===null?[[u+'？',()=>talk(i,n)]]:[]),
+   [remaining?'再聊一則':'已聊完 · 查看回顧',()=>talk(i)],
+   [S.book.includes(id(n))?'已收藏':'收藏知識',b=>{S.book=[...new Set([...S.book,id(n)])];save();b.textContent='已收藏'}],...tail])
+ }
+ const c=sprite(i);c.className='avatar';$('portrait').append(c)
+}
 function book(){show('知識手冊 · '+S.book.length,S.book.map(k=>{let [i,n]=k.split('-'),[f,u,v]=facts[i][n];return '<details><summary>'+locals[i]+' · '+esc(f)+'</summary>'+esc(u)+'？ '+esc(v)+'</details>'}).join('')||'和居民聊天，按下「收藏知識」就能把故事帶回來。')}
 function scene(){return '<div id="scene" class="scene" style="background-image:url(r'+room+'.webp)"></div>'}
 function cast(j){for(let id of [-1,j])if(id!=null){let c=sprite(id);c.style.left=id<0?'29%':'59%';$('scene').append(c)}}
